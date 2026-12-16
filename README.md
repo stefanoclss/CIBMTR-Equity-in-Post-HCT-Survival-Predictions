@@ -115,7 +115,7 @@ Every individual model inside the unrestricted ensemble is benchmarked independe
 
 | Model Family (`key`) | Standalone Val Score | Mean Fold Fit | Mean Fold Inference | Ensemble Weight | Deployment Role |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Two-Stage Counterfactual GBDT** (`two_stage`) | `0.67828 ± 0.00745` | `59938.6 ms` | `477.08 ms` | `100.0%` | `Best Solo + Fastest SLA` |
+| **Two-Stage Counterfactual GBDT** (`two_stage`) | `0.67828 ± 0.00745` | `61070.1 ms` | `479.94 ms` | `100.0%` | `Best Solo + Fastest SLA` |
 
 ---
 
@@ -131,6 +131,7 @@ Every row below corresponds to a verified out-of-fold promotion recorded as an *
 | **Gen 3** | `pipeline/models.py` | `two_stage_counterfactual_gbdt`, `lgbm_optuna_tuned`, `catboost_tuned`, `xgb_optuna_tuned` | `0.68186` | `+0.03105` | Fast Multi-Family GBDT Stack (<60s/fold) — Blends `<60s/fold` GBDT & counterfactual families for C_INDEX (Phase-2 heavy later). |
 | **Gen 4** | `pipeline/postprocess.py` | `subgroup_rank_equalizer` | `0.68191` | `+0.00006` | Equalizing prediction ranks within equity strata removes cross-stratum bias (dri_score=6, gvhd_proph=5), raising pooled C-index. [trace:ADAPT] |
 | **Gen 5** | `pipeline/features.py` | `plr_periodic_embeddings`, `pairwise_diff_crosses`, `cat_groupby_stats`, `log1p_skewed`, `top_pair_ratios`, `synth:row_null_group:hla_high_res_10+hla_high_res_6+hla_high_res_8+hla_low_res_10+hla_low_res_6+hla_low_res_8`, `synth:null_co:hla_high_res_10:hla_match_c_high`, `synth:groupby_count:conditioning_intensity:gvhd_proph` | `0.68214` | `+0.00023` | HLA null-entropy plus coarse conditioning×DRI crossing resolves residual underfit at rare cat cells [trace:ADAPT] |
+| **Gen 6** | `pipeline/stage1_incidence.py` | `s1_lgbm`, `s1_catboost` | `0.68214` | `+0.00000` | Decompose monolithic two-stage estimator into modular swappable Stage-1/Stage-2 feature, estimator, and fusion-gate stages. |
 
 ---
 
