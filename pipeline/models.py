@@ -8,7 +8,7 @@ import numpy as np
 import optuna
 import pandas as pd
 optuna.logging.set_verbosity(optuna.logging.WARNING)
-ACTIVE_MODEL_OPS: tuple[str, ...] = ('ridge_alpha_1.0',)
+ACTIVE_MODEL_OPS: tuple[str, ...] = ('two_stage_counterfactual_gbdt', 'lgbm_optuna_tuned', 'catboost_tuned', 'xgb_optuna_tuned')
 IS_BINARY_TASK: bool = "regression" == "binary_classification"
 def _to_mat(df: pd.DataFrame, dt: Any = np.float64) -> np.ndarray:
     return df.apply(lambda s: s.cat.codes if hasattr(s, "cat") else s).to_numpy(dtype=dt)
