@@ -2,8 +2,8 @@
 from __future__ import annotations
 import numpy as np
 import pandas as pd
-ACTIVE_FEATURE_OPS: tuple[str, ...] = ('plr_periodic_embeddings', 'pairwise_diff_crosses', 'cat_groupby_stats', 'log1p_skewed', 'top_pair_ratios')
-PRIORITY_SIGNAL_COLUMNS: list[str] = ['year_hct', 'age_at_hct', 'prod_type', 'in_vivo_tcd', 'karnofsky_score', 'comorbidity_score']
+ACTIVE_FEATURE_OPS: tuple[str, ...] = ('plr_periodic_embeddings', 'pairwise_diff_crosses', 'cat_groupby_stats', 'log1p_skewed', 'top_pair_ratios', 'synth:row_null_group:hla_high_res_10+hla_high_res_6+hla_high_res_8+hla_low_res_10+hla_low_res_6+hla_low_res_8', 'synth:null_co:hla_high_res_10:hla_match_c_high', 'synth:groupby_count:conditioning_intensity:gvhd_proph')
+PRIORITY_SIGNAL_COLUMNS: list[str] = ['conditioning_intensity', 'dri_score', 'prim_disease_hct', 'year_hct', 'in_vivo_tcd', 'race_group']
 def feature_engineering(df: pd.DataFrame) -> pd.DataFrame:
     out = df.copy()
     if not ACTIVE_FEATURE_OPS: return out
@@ -12,21 +12,21 @@ def feature_engineering(df: pd.DataFrame) -> pd.DataFrame:
         for c in out.columns:
             if c not in fb and not str(c).endswith(("_isna", "_target_enc")): fb.append(str(c))
             if len(fb) >= 4: break
-    if 'year_hct' in out.columns:
-        _v = out['year_hct']
-        out['year_hct_log1p'] = np.sign(_v) * np.log1p(np.abs(_v))
-    if 'age_at_hct' in out.columns:
-        _v = out['age_at_hct']
-        out['age_at_hct_log1p'] = np.sign(_v) * np.log1p(np.abs(_v))
-    if 'prod_type' in out.columns:
-        _v = out['prod_type']
-        out['prod_type_log1p'] = np.sign(_v) * np.log1p(np.abs(_v))
+    if 'conditioning_intensity' in out.columns:
+        _v = out['conditioning_intensity']
+        out['conditioning_intensity_log1p'] = np.sign(_v) * np.log1p(np.abs(_v))
+    if 'dri_score' in out.columns:
+        _v = out['dri_score']
+        out['dri_score_log1p'] = np.sign(_v) * np.log1p(np.abs(_v))
+    if 'prim_disease_hct' in out.columns:
+        _v = out['prim_disease_hct']
+        out['prim_disease_hct_log1p'] = np.sign(_v) * np.log1p(np.abs(_v))
     for _c in fb[:3]:
         if f'{_c}_log1p' not in out.columns:
             out[f'{_c}_log1p'] = np.sign(out[_c]) * np.log1p(np.abs(out[_c]))
-    if 'year_hct' in out.columns and 'age_at_hct' in out.columns:
-        _d = out['age_at_hct'].where(out['age_at_hct'].abs() >= 0.15, 0.15)
-        out['year_hct_div_age_at_hct'] = (out['year_hct'] / _d).clip(-10.0, 10.0)
+    if 'conditioning_intensity' in out.columns and 'dri_score' in out.columns:
+        _d = out['dri_score'].where(out['dri_score'].abs() >= 0.15, 0.15)
+        out['conditioning_intensity_div_dri_score'] = (out['conditioning_intensity'] / _d).clip(-10.0, 10.0)
     if len(fb) >= 2 and f'{fb[0]}_div_{fb[1]}' not in out.columns:
         _d = out[fb[1]].where(out[fb[1]].abs() >= 0.15, 0.15)
         out[f'{fb[0]}_div_{fb[1]}'] = (out[fb[0]] / _d).clip(-10.0, 10.0)
@@ -44,6 +44,13 @@ def feature_engineering(df: pd.DataFrame) -> pd.DataFrame:
         _q = pd.qcut(_rk, q=4, labels=False, duplicates='drop')
         _g = out.groupby(_q)[fb[1]].transform('mean')
         out['cohort_ctx_mean'], out['cohort_ctx_resid'] = _g, out[fb[1]] - _g
+    _gcols = [c for c in ['hla_high_res_10', 'hla_high_res_6', 'hla_high_res_8', 'hla_low_res_10', 'hla_low_res_6', 'hla_low_res_8'] if c in out.columns]
+    if len(_gcols) >= 2:
+        out['hla_high_res_10_grp6_null_sum'] = out[_gcols].isna().sum(axis=1)
+        out['hla_high_res_10_grp6_null_rate'] = out[_gcols].isna().mean(axis=1)
+    if 'conditioning_intensity' in out.columns and 'gvhd_proph' in out.columns:
+        _grp = out['gvhd_proph'].round(3)
+        out['gvhd_proph_grp_logcnt'] = np.log1p(out.groupby(_grp)['conditioning_intensity'].transform('count'))
     return out.replace([np.inf, -np.inf], 0.0).fillna(0.0)
 def run_features_stage(df: pd.DataFrame) -> pd.DataFrame:
     return feature_engineering(df)
