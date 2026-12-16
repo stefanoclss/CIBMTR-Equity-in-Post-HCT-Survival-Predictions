@@ -2,8 +2,8 @@
 from __future__ import annotations
 import numpy as np
 import pandas as pd
-ACTIVE_FEATURE_OPS: tuple[str, ...] = ('plr_periodic_embeddings', 'pairwise_diff_crosses', 'cat_groupby_stats', 'log1p_skewed', 'top_pair_ratios', 'synth:row_null_group:hla_high_res_10+hla_high_res_6+hla_high_res_8+hla_low_res_10+hla_low_res_6+hla_low_res_8', 'synth:null_co:hla_high_res_10:hla_match_c_high', 'synth:groupby_count:conditioning_intensity:gvhd_proph')
-PRIORITY_SIGNAL_COLUMNS: list[str] = ['conditioning_intensity', 'dri_score', 'prim_disease_hct', 'year_hct', 'in_vivo_tcd', 'race_group']
+ACTIVE_FEATURE_OPS: tuple[str, ...] = ('plr_periodic_embeddings', 'pairwise_diff_crosses', 'cat_groupby_stats', 'log1p_skewed', 'top_pair_ratios', 'synth:row_null_group:hla_high_res_10+hla_high_res_6+hla_high_res_8+hla_low_res_10+hla_low_res_6+hla_low_res_8', 'synth:null_co:hla_high_res_10:hla_match_c_high', 'synth:groupby_count:conditioning_intensity:gvhd_proph', 'synth:cat_cross:conditioning_intensity:dri_score', 'synth:cat_cross:dri_score:gvhd_proph', 'synth:groupby_z:comorbidity_score:prim_disease_hct', 'synth:freq:gvhd_proph')
+PRIORITY_SIGNAL_COLUMNS: list[str] = ['conditioning_intensity', 'dri_score', 'prim_disease_hct', 'year_hct', 'in_vivo_tcd', 'cyto_score_detail']
 def feature_engineering(df: pd.DataFrame) -> pd.DataFrame:
     out = df.copy()
     if not ACTIVE_FEATURE_OPS: return out
@@ -51,6 +51,26 @@ def feature_engineering(df: pd.DataFrame) -> pd.DataFrame:
     if 'conditioning_intensity' in out.columns and 'gvhd_proph' in out.columns:
         _grp = out['gvhd_proph'].round(3)
         out['gvhd_proph_grp_logcnt'] = np.log1p(out.groupby(_grp)['conditioning_intensity'].transform('count'))
+    if 'conditioning_intensity' in out.columns and 'dri_score' in out.columns:
+        _pa = out['conditioning_intensity'].round(3).astype(str)
+        _pr = _pa + '__' + out['dri_score'].round(3).astype(str)
+        _vc = _pr.value_counts(normalize=True)
+        out['conditioning_intensity_x_dri_score_freq'] = np.log1p(100.0 * _pr.map(_vc).fillna(0.0))
+    if 'dri_score' in out.columns and 'gvhd_proph' in out.columns:
+        _pa = out['dri_score'].round(3).astype(str)
+        _pr = _pa + '__' + out['gvhd_proph'].round(3).astype(str)
+        _vc = _pr.value_counts(normalize=True)
+        out['dri_score_x_gvhd_proph_freq'] = np.log1p(100.0 * _pr.map(_vc).fillna(0.0))
+    if 'comorbidity_score' in out.columns and 'prim_disease_hct' in out.columns:
+        _grp = out['prim_disease_hct'].round(3)
+        _mu = out.groupby(_grp)['comorbidity_score'].transform('mean')
+        _sd = out.groupby(_grp)['comorbidity_score'].transform('std').fillna(1.0)
+        _d = (out['comorbidity_score'] - _mu) / _sd.clip(1e-2)
+        out['comorbidity_score_groupby_z_prim_disease_hct'] = _d.clip(-10, 10)
+    if 'gvhd_proph' in out.columns:
+        _vc = out['gvhd_proph'].round(3).value_counts(normalize=True)
+        _m = out['gvhd_proph'].round(3).map(_vc).fillna(0.0)
+        out['gvhd_proph_freq_enc'] = np.log1p(100.0 * _m)
     return out.replace([np.inf, -np.inf], 0.0).fillna(0.0)
 def run_features_stage(df: pd.DataFrame) -> pd.DataFrame:
     return feature_engineering(df)
