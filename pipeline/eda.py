@@ -11,7 +11,7 @@ import polars as pl
 def _to_pandas(df: pd.DataFrame | pl.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(df.to_dict(as_series=False)) if isinstance(df, pl.DataFrame) else df.copy()
 def profile_dataset(
-    df: pd.DataFrame | pl.DataFrame, target_col: str = "tbi_status"
+    df: pd.DataFrame | pl.DataFrame, target_col: str = "efs_time"
 ) -> dict[str, Any]:
     pdf, nr = _to_pandas(df), max(len(df), 1)
     nulls = {str(c): round(float(pdf[c].isna().sum()) / nr, 4) for c in pdf.columns}
@@ -31,7 +31,7 @@ def profile_dataset(
     return out
 def plot_eda_overview(
     df: pd.DataFrame | pl.DataFrame,
-    target_col: str = 'tbi_status',
+    target_col: str = 'efs_time',
     output_path: str | Path = "artifacts/eda_overview.png",
 ) -> Path:
     """Render a 4-panel missingness, target distribution, schema, and correlation overview."""
