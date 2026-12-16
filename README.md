@@ -2,7 +2,7 @@
 
 [![Autonomous Synthesis](https://img.shields.io/badge/Synthesized%20By-sovLoop%20(Stealth)-0A66C2?style=for-the-badge)](#how-this-pipeline-was-built)
 [![Foundation LLM](https://img.shields.io/badge/Model-qwen4--architect-111827?style=for-the-badge)](#how-this-pipeline-was-built)
-[![Validation](https://img.shields.io/badge/5--Fold%20OOF-C_INDEX%200.68191-059669?style=for-the-badge)](#verified-validation-benchmark)
+[![Validation](https://img.shields.io/badge/5--Fold%20OOF-C_INDEX%200.68214-059669?style=for-the-badge)](#verified-validation-benchmark)
 [![Security](https://img.shields.io/badge/Zero--Pickle-CWE--502%20Compliant-374151?style=for-the-badge)](#governance--production-guarantees)
 [![Kaggle Public Notebook](https://img.shields.io/badge/Kaggle%20Notebook-Public%20Kernel-20BEFF?style=for-the-badge)](https://www.kaggle.com/code/stefanoclss/cibmtr-equity-in-post-hct-survival-predictions)
 [![Kaggle Challenge](https://img.shields.io/badge/Challenge-Benchmark-0284C7?style=for-the-badge)](https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions)
@@ -103,8 +103,8 @@ Production data science teams need pipelines that are not only accurate, but **r
 | **Target Variable (`y`)** | `efs_time` (`regression`) |
 | **Evaluation KPI** | `C_INDEX` (Higher is better) |
 | **Baseline 5-Fold OOF Score** | `0.60776` |
-| **Champion 5-Fold OOF Score** | **`0.68191`** (`+0.07416` verified lift vs. baseline) |
-| **Cross-Fold Stability (Std. Dev.)** | `±0.00762` across `5` strict folds |
+| **Champion 5-Fold OOF Score** | **`0.68214`** (`+0.07439` verified lift vs. baseline) |
+| **Cross-Fold Stability (Std. Dev.)** | `±0.00745` across `5` strict folds |
 | **Synthesis LLM** | `qwen4-architect` (via **sovLoop**) |
 
 ---
@@ -115,10 +115,7 @@ Every individual model inside the unrestricted ensemble is benchmarked independe
 
 | Model Family (`key`) | Standalone Val Score | Mean Fold Fit | Mean Fold Inference | Ensemble Weight | Deployment Role |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Two-Stage Counterfactual GBDT** (`two_stage`) | `0.67805 ± 0.00762` | `57250.7 ms` | `492.51 ms` | `100.0%` | `Best Solo Accuracy` |
-| **Optuna LightGBM** (`lgbm`) | `0.65362 ± 0.00783` | `8375.8 ms` | `155.82 ms` | `0.0%` | `Standby Candidate` |
-| **CatBoost Symmetric** (`catboost`) | `0.65266 ± 0.00779` | `12270.8 ms` | `242.12 ms` | `0.0%` | `Standby Candidate` |
-| **Optuna XGBoost** (`xgb`) | `0.65177 ± 0.00811` | `5729.3 ms` | `109.69 ms` | `0.0%` | `Fastest Low-Latency` |
+| **Two-Stage Counterfactual GBDT** (`two_stage`) | `0.67828 ± 0.00745` | `59938.6 ms` | `477.08 ms` | `100.0%` | `Best Solo + Fastest SLA` |
 
 ---
 
@@ -133,6 +130,7 @@ Every row below corresponds to a verified out-of-fold promotion recorded as an *
 | **Gen 2** | `pipeline/features.py` | `plr_periodic_embeddings`, `pairwise_diff_crosses`, `cat_groupby_stats`, `log1p_skewed`, `top_pair_ratios` | `0.65081` | `+0.00596` | PLR Embeddings & Cohort Z-Residuals — Targets `cyto_score` (category == 4, 1.27x) with PLR. |
 | **Gen 3** | `pipeline/models.py` | `two_stage_counterfactual_gbdt`, `lgbm_optuna_tuned`, `catboost_tuned`, `xgb_optuna_tuned` | `0.68186` | `+0.03105` | Fast Multi-Family GBDT Stack (<60s/fold) — Blends `<60s/fold` GBDT & counterfactual families for C_INDEX (Phase-2 heavy later). |
 | **Gen 4** | `pipeline/postprocess.py` | `subgroup_rank_equalizer` | `0.68191` | `+0.00006` | Equalizing prediction ranks within equity strata removes cross-stratum bias (dri_score=6, gvhd_proph=5), raising pooled C-index. [trace:ADAPT] |
+| **Gen 5** | `pipeline/features.py` | `plr_periodic_embeddings`, `pairwise_diff_crosses`, `cat_groupby_stats`, `log1p_skewed`, `top_pair_ratios`, `synth:row_null_group:hla_high_res_10+hla_high_res_6+hla_high_res_8+hla_low_res_10+hla_low_res_6+hla_low_res_8`, `synth:null_co:hla_high_res_10:hla_match_c_high`, `synth:groupby_count:conditioning_intensity:gvhd_proph` | `0.68214` | `+0.00023` | HLA null-entropy plus coarse conditioning×DRI crossing resolves residual underfit at rare cat cells [trace:ADAPT] |
 
 ---
 
@@ -142,11 +140,11 @@ Every row below corresponds to a verified out-of-fold promotion recorded as an *
 flowchart LR
     DATA["Raw Data (57 predictors)"] --> SPLIT["5-Fold CV Split"]
     SPLIT --> PRE["1. Preprocessing: median_impute, oof_target_encoding, rare_category_grouping, missing_indicators, +1 more"]
-    PRE --> FEAT["2. Features: plr_periodic_embeddings, pairwise_diff_crosses, cat_groupby_stats, log1p_skewed, +1 more"]
+    PRE --> FEAT["2. Features: plr_periodic_embeddings, pairwise_diff_crosses, cat_groupby_stats, log1p_skewed, +4 more"]
     FEAT --> OBJ["3. Objective: standard_task_loss"]
     OBJ --> M0["4. Ensemble: Two-Stage Counterfactual GBDT (100%)"]
     M0 --> POST["5. Post-Processing: subgroup_rank_equalizer"]
-    POST --> OUT["5-Fold OOF & Holdout (C_INDEX = 0.68191)"]
+    POST --> OUT["5-Fold OOF & Holdout (C_INDEX = 0.68214)"]
 ```
 
 | Deliverable | Role in Production Workflow |
