@@ -2,7 +2,7 @@
 
 [![Autonomous Synthesis](https://img.shields.io/badge/Synthesized%20By-sovLoop%20(Stealth)-0A66C2?style=for-the-badge)](#how-this-pipeline-was-built)
 [![Foundation LLM](https://img.shields.io/badge/Model-qwen4--architect-111827?style=for-the-badge)](#how-this-pipeline-was-built)
-[![Validation](https://img.shields.io/badge/5--Fold%20OOF-RMSE%201.72341-059669?style=for-the-badge)](#verified-validation-benchmark)
+[![Validation](https://img.shields.io/badge/5--Fold%20OOF-C_INDEX%200.64484-059669?style=for-the-badge)](#verified-validation-benchmark)
 [![Security](https://img.shields.io/badge/Zero--Pickle-CWE--502%20Compliant-374151?style=for-the-badge)](#governance--production-guarantees)
 [![Kaggle Public Notebook](https://img.shields.io/badge/Kaggle%20Notebook-Public%20Kernel-20BEFF?style=for-the-badge)](https://www.kaggle.com/code/stefanoclss/cibmtr-equity-in-post-hct-survival-predictions)
 [![Kaggle Challenge](https://img.shields.io/badge/Challenge-Benchmark-0284C7?style=for-the-badge)](https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions)
@@ -14,7 +14,7 @@
 
 ## Executive Overview
 
-Predict `tbi_status` (regression) across `58` structured predictors on `train.csv` under strict leak-free 5-fold out-of-fold validation to minimize `RMSE`.
+Predict `efs_time` (regression) across `57` structured predictors on `train.csv` accounting for right-censored event indicator `efs` under strict leak-free 5-fold out-of-fold validation to maximize `C_INDEX`.
 
 <details>
 <summary><strong>Dataset Schema & Variable Dictionary</strong></summary>
@@ -100,11 +100,11 @@ Production data science teams need pipelines that are not only accurate, but **r
 | Benchmark Dimension | Verified Result |
 | :--- | :--- |
 | **Challenge / Dataset** | **CIBMTR - Equity in Post-HCT Survival Predictions** (`train.csv`) |
-| **Target Variable (`y`)** | `tbi_status` (`regression`) |
-| **Evaluation KPI** | `RMSE` (Lower is better) |
-| **Baseline 5-Fold OOF Score** | `1.72341` |
-| **Champion 5-Fold OOF Score** | **`1.72341`** (`+0.00000` verified lift vs. baseline) |
-| **Cross-Fold Stability (Std. Dev.)** | `±0.00673` across `5` strict folds |
+| **Target Variable (`y`)** | `efs_time` (`regression`) |
+| **Evaluation KPI** | `C_INDEX` (Higher is better) |
+| **Baseline 5-Fold OOF Score** | `0.60776` |
+| **Champion 5-Fold OOF Score** | **`0.64484`** (`+0.03709` verified lift vs. baseline) |
+| **Cross-Fold Stability (Std. Dev.)** | `±0.00773` across `5` strict folds |
 | **Synthesis LLM** | `qwen4-architect` (via **sovLoop**) |
 
 ---
@@ -115,7 +115,7 @@ Every individual model inside the unrestricted ensemble is benchmarked independe
 
 | Model Family (`key`) | Standalone Val Score | Mean Fold Fit | Mean Fold Inference | Ensemble Weight | Deployment Role |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **L2 Ridge Linear** (`ridge`) | `1.72340 ± 0.00673` | `0.2 ms` | `3.06 ms` | `100.0%` | `Best Solo + Fastest SLA` |
+| **L2 Ridge Linear** (`ridge`) | `0.64114 ± 0.00773` | `0.2 ms` | `43.45 ms` | `100.0%` | `Best Solo + Fastest SLA` |
 
 ---
 
@@ -123,9 +123,10 @@ Every individual model inside the unrestricted ensemble is benchmarked independe
 
 Every row below corresponds to a verified out-of-fold promotion recorded as an **isolated single-module commit** in `git log`:
 
-| Iteration | Module Evolved | Active Synthesis Operations | 5-Fold OOF `RMSE` | Lift | Engineering Rationale |
+| Iteration | Module Evolved | Active Synthesis Operations | 5-Fold OOF `C_INDEX` | Lift | Engineering Rationale |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Gen 0** | `scaffold` | Baseline initialization | `1.72341` | `baseline` | Deterministic 5-fold leak-free baseline anchor |
+| **Gen 0** | `scaffold` | Baseline initialization | `0.60776` | `baseline` | Deterministic 5-fold leak-free baseline anchor |
+| **Gen 1** | `pipeline/preprocess.py` | `median_impute`, `oof_target_encoding`, `rare_category_grouping`, `missing_indicators`, `robust_zscore` | `0.64484` | `+0.03709` | Inner-OOF Encoding & Null Entropy — Detected 4.5% nulls — inner-OOF encoding & null entropy signal. |
 
 ---
 
@@ -133,13 +134,13 @@ Every row below corresponds to a verified out-of-fold promotion recorded as an *
 
 ```mermaid
 flowchart LR
-    DATA["Raw Data (58 predictors)"] --> SPLIT["5-Fold CV Split"]
-    SPLIT --> PRE["1. Preprocessing: mean_impute"]
+    DATA["Raw Data (57 predictors)"] --> SPLIT["5-Fold CV Split"]
+    SPLIT --> PRE["1. Preprocessing: median_impute, oof_target_encoding, rare_category_grouping, missing_indicators, +1 more"]
     PRE --> FEAT["2. Features: raw_passthrough"]
     FEAT --> OBJ["3. Objective: standard_task_loss"]
     OBJ --> M0["4. Ensemble: L2 Ridge Linear (100%)"]
     M0 --> POST["5. Post-Processing: identity_passthrough"]
-    POST --> OUT["5-Fold OOF & Holdout (RMSE = 1.72341)"]
+    POST --> OUT["5-Fold OOF & Holdout (C_INDEX = 0.64484)"]
 ```
 
 | Deliverable | Role in Production Workflow |
