@@ -1,7 +1,7 @@
 """Prediction Calibration (`pipeline/postprocess.py`) — qwen4-architect."""
 from __future__ import annotations
 import numpy as np
-ACTIVE_POSTPROCESS_OPS: tuple[str, ...] = ('s2_cf_lgbm', 's2_unc_catboost', 's2_target:stratified_rank')
+ACTIVE_POSTPROCESS_OPS: tuple[str, ...] = ('s2_cf_lgbm', 's2_unc_catboost', 's2_target:stratified_rank', 's2_unc_lgbm')
 def run_postprocess_stage(preds: np.ndarray, y_tr: np.ndarray) -> np.ndarray:
     ops, out = ACTIVE_POSTPROCESS_OPS, preds.astype(np.float64, copy=True)
     if "isotonic_pav_calibration" in ops and len(out) >= 16 and len(y_tr) == len(out):
